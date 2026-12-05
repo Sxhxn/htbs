@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin | High Tide</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@300;400;500&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css"><style>.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px;display:grid;gap:6px}.row b{font-size:1.1rem}.st{font-size:.75rem;letter-spacing:.14em;text-transform:uppercase}.pending .st{color:var(--shell)}.approved .st{color:var(--leaf)}.blocked .st{color:var(--muted)}.row button{padding:8px 16px;border:1px solid var(--line);border-radius:99px;margin:6px 8px 0 0}.row button:hover{background:var(--coral)}.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px}.bar input,.bar select{background:#000;border:1px solid var(--line);color:#fff;border-radius:10px;padding:10px;font:inherit}</style></head><body>
+<section class="phero" style="padding-top:60px"><h1>Bookings</h1><p id="msg">Enter your admin PIN.</p></section>
+<section class="sec" style="padding-top:40px"><div class="in"><div class="bar"><input id="pin" type="password" placeholder="Admin PIN"><button class="btn btn-c" id="in">Load bookings</button></div>
+<div class="bar"><input id="bd" type="date"><input id="bs" type="time" value="08:00"><input id="be" type="time" value="20:00"><select id="br"><option value="all">All</option><option value="nails">Nails</option><option value="massage">Massage</option></select><button class="btn btn-o" id="bb">Block time</button></div><div id="list"></div></div></section>
+<script src="config.js"></script><script>
+const $=s=>document.querySelector(s);let pin=sessionStorage.pin||'';$('#pin').value=pin;
+const call=async b=>(await fetch(window.HT_API,{method:'POST',body:JSON.stringify({...b,pin})})).json();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){pin=$('#pin').value;sessionStorage.pin=pin;if(!window.HT_API){$('#msg').textContent='Set HT_API in config.js first.';return}
+const r=await call({action:'list'});if(!r.ok){$('#msg').textContent=r.error==='auth'?'Wrong PIN.':'Error loading.';return}
+$('#msg').textContent='Upcoming bookings';const rows=r.rows.filter(x=>['pending','approved','blocked'].includes(x.status));
+$('#list').innerHTML=rows.length?rows.map(x=>`<div class="row ${x.status}"><span class="st">${x.status} · ${esc(x.id)}</span><b>${esc(x.service)}</b><span>${esc(x.date)} · ${esc(x.start)}–${esc(x.end)}</span>${x.status==='blocked'?'':`<span>${esc(x.name)} · ${esc(x.phone)} ${esc(x.email)}</span><span>${esc(x.notes)}</span>`}<div>${x.status==='pending'?`<button data-i="${x.id}" data-s="approved">Approve</button><button data-i="${x.id}" data-s="declined">Decline</button>`:`<button data-i="${x.id}" data-s="cancelled">${x.status==='blocked'?'Unblock':'Cancel'}</button>`}</div></div>`).join(''):'<p class="lead">No upcoming bookings.</p>'}
+$('#in').onclick=load;if(pin)load();
+$('#list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;b.disabled=true;await call({action:'status',id:b.dataset.i,status:b.dataset.s});load()};
+$('#bb').onclick=async()=>{if(!$('#bd').value)return;await call({action:'block',date:$('#bd').value,start:$('#bs').value,end:$('#be').value,res:$('#br').value});load()};
+</script></body></html>
